@@ -1,0 +1,322 @@
+[
+  {
+    "id": "N001",
+    "ticker": "NOVQ",
+    "date": "2026-01-28",
+    "headline": "Novaquant beats quarterly estimates as AI accelerator demand surges",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N002",
+    "ticker": "NOVQ",
+    "date": "2026-02-12",
+    "headline": "Novaquant raises full-year revenue guidance on strong data center orders",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N003",
+    "ticker": "NOVQ",
+    "date": "2026-03-05",
+    "headline": "Novaquant wins multi-year supply agreement with major cloud provider",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N004",
+    "ticker": "NOVQ",
+    "date": "2026-03-30",
+    "headline": "Export restrictions could weigh on Novaquant's China sales, analysts warn",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N005",
+    "ticker": "NOVQ",
+    "date": "2026-04-22",
+    "headline": "Novaquant announces $2 billion share buyback program",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N006",
+    "ticker": "NOVQ",
+    "date": "2026-05-14",
+    "headline": "Novaquant names new chief operating officer",
+    "source": "Wirefeed",
+    "label": "neutral"
+  },
+  {
+    "id": "N007",
+    "ticker": "NOVQ",
+    "date": "2026-06-09",
+    "headline": "Novaquant shares slip after supplier reports wafer shortage",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N008",
+    "ticker": "CRSN",
+    "date": "2026-01-20",
+    "headline": "Corsana Cloud posts record subscription growth, expands operating margin",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N009",
+    "ticker": "CRSN",
+    "date": "2026-02-18",
+    "headline": "Corsana Cloud launches AI copilot for enterprise finance teams",
+    "source": "Tech Briefing",
+    "label": "neutral"
+  },
+  {
+    "id": "N010",
+    "ticker": "CRSN",
+    "date": "2026-03-11",
+    "headline": "Corsana Cloud stock falls as customer churn ticks higher",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N011",
+    "ticker": "CRSN",
+    "date": "2026-04-02",
+    "headline": "Corsana Cloud upgraded to outperform on improving profitability",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N012",
+    "ticker": "CRSN",
+    "date": "2026-04-29",
+    "headline": "Corsana Cloud faces lawsuit over data privacy practices",
+    "source": "Wirefeed",
+    "label": "negative"
+  },
+  {
+    "id": "N013",
+    "ticker": "CRSN",
+    "date": "2026-05-21",
+    "headline": "Corsana Cloud to present at annual technology conference",
+    "source": "Tech Briefing",
+    "label": "neutral"
+  },
+  {
+    "id": "N014",
+    "ticker": "CRSN",
+    "date": "2026-06-17",
+    "headline": "Corsana Cloud completes acquisition of analytics startup",
+    "source": "Wirefeed",
+    "label": "neutral"
+  },
+  {
+    "id": "N015",
+    "ticker": "PXLR",
+    "date": "2026-01-15",
+    "headline": "Pixelore Devices cuts outlook as smartphone demand weakens",
+    "source": "Wirefeed",
+    "label": "negative"
+  },
+  {
+    "id": "N016",
+    "ticker": "PXLR",
+    "date": "2026-02-09",
+    "headline": "Pixelore recalls 200,000 tablets over battery overheating risk",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N017",
+    "ticker": "PXLR",
+    "date": "2026-03-03",
+    "headline": "Pixelore downgraded to underperform amid margin pressure",
+    "source": "Market Ledger",
+    "label": "negative"
+  },
+  {
+    "id": "N018",
+    "ticker": "PXLR",
+    "date": "2026-03-26",
+    "headline": "Pixelore unveils new flagship headset at product event",
+    "source": "Tech Briefing",
+    "label": "neutral"
+  },
+  {
+    "id": "N019",
+    "ticker": "PXLR",
+    "date": "2026-04-28",
+    "headline": "Pixelore misses revenue estimates for third straight quarter",
+    "source": "Wirefeed",
+    "label": "negative"
+  },
+  {
+    "id": "N020",
+    "ticker": "PXLR",
+    "date": "2026-05-19",
+    "headline": "Pixelore secures new retail distribution deal in Europe",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N021",
+    "ticker": "PXLR",
+    "date": "2026-06-12",
+    "headline": "Pixelore announces restructuring plan and layoffs to cut costs",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N022",
+    "ticker": "KSTL",
+    "date": "2026-01-22",
+    "headline": "Kestrel Freight reports steady volumes despite soft freight market",
+    "source": "Freight Weekly",
+    "label": "neutral"
+  },
+  {
+    "id": "N023",
+    "ticker": "KSTL",
+    "date": "2026-02-16",
+    "headline": "Kestrel Freight expands intermodal network with new Midwest hub",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N024",
+    "ticker": "KSTL",
+    "date": "2026-03-09",
+    "headline": "Diesel price spike pressures Kestrel Freight margins",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N025",
+    "ticker": "KSTL",
+    "date": "2026-04-23",
+    "headline": "Kestrel Freight beats earnings expectations on cost discipline",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N026",
+    "ticker": "KSTL",
+    "date": "2026-05-07",
+    "headline": "Kestrel Freight declares quarterly dividend",
+    "source": "Wirefeed",
+    "label": "neutral"
+  },
+  {
+    "id": "N027",
+    "ticker": "KSTL",
+    "date": "2026-05-28",
+    "headline": "Kestrel Freight faces regulatory probe over driver safety records",
+    "source": "Freight Weekly",
+    "label": "negative"
+  },
+  {
+    "id": "N028",
+    "ticker": "KSTL",
+    "date": "2026-06-18",
+    "headline": "Kestrel Freight wins logistics contract with national retailer",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N029",
+    "ticker": "GRWD",
+    "date": "2026-01-29",
+    "headline": "Greenward Grid Systems shares tumble after guidance cut",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N030",
+    "ticker": "GRWD",
+    "date": "2026-02-24",
+    "headline": "Rating agency places Greenward on watch for downgrade over debt load",
+    "source": "Market Ledger",
+    "label": "negative"
+  },
+  {
+    "id": "N031",
+    "ticker": "GRWD",
+    "date": "2026-03-19",
+    "headline": "Greenward Grid Systems wins transmission upgrade contract",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N032",
+    "ticker": "GRWD",
+    "date": "2026-04-15",
+    "headline": "Greenward delays project deliveries amid supply chain disruption",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N033",
+    "ticker": "GRWD",
+    "date": "2026-05-12",
+    "headline": "Greenward Grid Systems appoints new chief financial officer",
+    "source": "Wirefeed",
+    "label": "neutral"
+  },
+  {
+    "id": "N034",
+    "ticker": "GRWD",
+    "date": "2026-06-23",
+    "headline": "Greenward announces asset sale to reduce leverage",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N035",
+    "ticker": "BRMB",
+    "date": "2026-01-27",
+    "headline": "Bramble Machinery reports record order backlog",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N036",
+    "ticker": "BRMB",
+    "date": "2026-02-25",
+    "headline": "Bramble Machinery raises dividend for fifth consecutive year",
+    "source": "Market Ledger",
+    "label": "positive"
+  },
+  {
+    "id": "N037",
+    "ticker": "BRMB",
+    "date": "2026-03-24",
+    "headline": "Bramble Machinery expands precision agriculture lineup",
+    "source": "Ag Equipment Today",
+    "label": "neutral"
+  },
+  {
+    "id": "N038",
+    "ticker": "BRMB",
+    "date": "2026-04-21",
+    "headline": "Steel costs rise, posing headwind for Bramble Machinery",
+    "source": "Capital Desk",
+    "label": "negative"
+  },
+  {
+    "id": "N039",
+    "ticker": "BRMB",
+    "date": "2026-05-06",
+    "headline": "Bramble Machinery beats estimates and lifts full-year outlook",
+    "source": "Wirefeed",
+    "label": "positive"
+  },
+  {
+    "id": "N040",
+    "ticker": "BRMB",
+    "date": "2026-06-25",
+    "headline": "Bramble Machinery to hold investor day in September",
+    "source": "Wirefeed",
+    "label": "neutral"
+  }
+]

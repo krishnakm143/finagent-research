@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "finagent"
+version = "0.1.0"
+description = "FinAgent Research: a LangGraph multi-agent equity research analyst with grounded, citation-checked reports"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Udit Mishra" }]
+requires-python = ">=3.11"
+dependencies = [
+    "langgraph>=0.2",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pydantic>=2.6",
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "anthropic>=0.70",
+]
+
+[project.urls]
+Homepage = "https://github.com/krishnakm143/finagent-research"
+Repository = "https://github.com/krishnakm143/finagent-research"
+Issues = "https://github.com/krishnakm143/finagent-research/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
+sqlite = ["langgraph-checkpoint-sqlite>=2.0"]
+
+[project.scripts]
+finagent = "finagent.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/finagent"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

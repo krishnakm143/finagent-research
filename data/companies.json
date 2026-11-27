@@ -1,0 +1,92 @@
+[
+  {
+    "ticker": "NOVQ",
+    "name": "Novaquant Semiconductors",
+    "sector": "Technology",
+    "industry": "Semiconductors",
+    "description": "Designs AI accelerator and networking chips for hyperscale data centers.",
+    "price": 25.0,
+    "beta": 1.35,
+    "currency": "USD",
+    "peers": [
+      "CRSN",
+      "PXLR"
+    ],
+    "fictional": true
+  },
+  {
+    "ticker": "CRSN",
+    "name": "Corsana Cloud Software",
+    "sector": "Technology",
+    "industry": "Application Software",
+    "description": "Subscription finance and planning software for mid-market enterprises.",
+    "price": 24.5,
+    "beta": 1.2,
+    "currency": "USD",
+    "peers": [
+      "NOVQ",
+      "PXLR"
+    ],
+    "fictional": true
+  },
+  {
+    "ticker": "PXLR",
+    "name": "Pixelore Devices",
+    "sector": "Technology",
+    "industry": "Consumer Electronics",
+    "description": "Smartphones, tablets and headsets sold through carriers and retail.",
+    "price": 1.6,
+    "beta": 1.15,
+    "currency": "USD",
+    "peers": [
+      "NOVQ",
+      "CRSN"
+    ],
+    "fictional": true
+  },
+  {
+    "ticker": "KSTL",
+    "name": "Kestrel Freight",
+    "sector": "Industrials",
+    "industry": "Trucking & Logistics",
+    "description": "Asset-based truckload and intermodal freight across North America.",
+    "price": 10.5,
+    "beta": 1.05,
+    "currency": "USD",
+    "peers": [
+      "GRWD",
+      "BRMB"
+    ],
+    "fictional": true
+  },
+  {
+    "ticker": "GRWD",
+    "name": "Greenward Grid Systems",
+    "sector": "Industrials",
+    "industry": "Electrical Equipment",
+    "description": "Transformers, switchgear and grid services; levered after a 2022 acquisition.",
+    "price": 3.2,
+    "beta": 1.4,
+    "currency": "USD",
+    "peers": [
+      "KSTL",
+      "BRMB"
+    ],
+    "fictional": true
+  },
+  {
+    "ticker": "BRMB",
+    "name": "Bramble Machinery",
+    "sector": "Industrials",
+    "industry": "Agricultural & Construction Machinery",
+    "description": "Precision agriculture and compact construction equipment with aftermarket parts.",
+    "price": 30.0,
+    "beta": 0.95,
+    "currency": "USD",
+    "peers": [
+      "KSTL",
+      "GRWD"
+    ],
+    "fictional": true
+  }
+]
