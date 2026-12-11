@@ -21,6 +21,10 @@ def to_markdown(r: ResearchReport) -> str:
         "",
         r.summary,
         "",
+    ]
+    if r.failed_analysts:
+        lines += [f"> **Incomplete report:** the {', '.join(r.failed_analysts)} analysis failed and was skipped.", ""]
+    lines += [
         "## Investment thesis",
     ]
     for t in r.thesis:

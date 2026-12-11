@@ -173,3 +173,4 @@ class ResearchReport(BaseModel):
     unresolved_issues: list[Issue] = Field(default_factory=list)
     evidence: dict[str, Evidence]
     llm_mode: str
+    failed_analysts: list[str] = Field(default_factory=list)  # analysts that errored or timed out (degraded run)
