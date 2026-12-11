@@ -35,7 +35,11 @@ anything still unresolved is listed in the final report rather than hidden.
 - **Groundedness checker**: unit-aware number extraction (`$7.93B`, `-$674M`, `30.5%`, `1.6x`, `+0.19`, `1st`). The tolerance comes from the precision the text states, plus a 1% relative band. Fiscal years are ignored.
 - **Evaluator** reports groundedness rate, rating consistency against an independent rule-based reference, revision-loop frequency, **fault-injection** detection and repair, loop-cap compliance, and latency per node.
 - **Claude (`claude-opus-5-5`) with strict structured outputs** when `ANTHROPIC_API_KEY` is set. Every LLM call site has a real heuristic fallback, so the project runs and tests fully **offline**.
-- FastAPI service, a CLI, Docker (non-root, healthcheck), CI on Python 3.11 and 3.12, and a 20-test offline suite.
+- **Async graph execution**: `ResearchService.arun` runs the same topology with `ainvoke`. LLM nodes await `AsyncAnthropic` / `httpx.AsyncClient`, the CPU-bound analysts run in worker threads, and `arun_many` multiplexes many runs on one event loop with a concurrency cap.
+- **Live node streaming**: `POST /research/stream` (Server-Sent Events) and `finagent research TICKR --stream`, built on `astream_events(version="v2")`.
+- **Failure handling**: unusable data is rejected up front (`422`). A failing or hanging `risk`/`news` analyst degrades the report (listed in `failed_analysts`, never rated buy). A failing `fundamentals` analyst ends the run with a clean `503`.
+- **Prompt-injection guards**: third-party text (headlines, descriptions) is sanitised and fenced in prompts. LLM free text that the numeric critic does not check (news themes, reviewer notes) is rejected if it carries numbers or links.
+- FastAPI service, a CLI, Docker (non-root, healthcheck), CI on Python 3.11 and 3.12 (both checkpointer backends), and a 133-test offline suite including negative and adversarial cases.
 
 ## Architecture
 
@@ -93,7 +97,9 @@ graph TD;
 pip install -e ".[dev]"
 LLM_OFFLINE=1 finagent companies
 LLM_OFFLINE=1 finagent research BRMB --trace
+LLM_OFFLINE=1 finagent research BRMB --stream    # async graph, node events printed live to stderr
 LLM_OFFLINE=1 finagent eval
+python -m finagent.bench --llm-ms 100             # sync vs async latency, simulated LLM latency
 make test
 ```
 
@@ -127,7 +133,8 @@ docker run --rm -p 8000:8000 finagent-research
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/research` | `{"ticker": "NOVQ"}` runs the graph and returns a `ResearchReport` |
+| `POST` | `/research` | `{"ticker": "NOVQ"}` runs the async graph (`ainvoke`) and returns a `ResearchReport` |
+| `POST` | `/research/stream` | same body; Server-Sent Events: `run_start`, `node_start`/`node_end` per node (timing plus a small summary), then `report` (or `error`) |
 | `GET` | `/companies` | the covered universe |
 | `GET` | `/trace/{run_id}` | node path, per-node timings and critique history, read from the checkpointer |
 | `GET` | `/graph` | Mermaid source of the compiled graph |
@@ -139,7 +146,16 @@ curl -s -X POST localhost:8000/research -H 'content-type: application/json' -d '
   | jq '{run_id, rating, target_low, target_high, groundedness: .groundedness.rate, revision_rounds}'
 curl -s localhost:8000/trace/<run_id> | jq '.path, .spans[] | {node, round, duration_ms}'
 curl -s localhost:8000/graph
+curl -sN -X POST localhost:8000/research/stream -H 'content-type: application/json' -d '{"ticker":"GRWD"}'
 ```
+
+Errors: `404` unknown ticker; `422` malformed ticker (letters, digits, `.` and `-`, at most 10 characters) or data that cannot
+support a valuation (the body lists the problems, for example `no financial statements on file`); `503` when the
+required fundamentals analyst fails (no internal details are returned). For the stream, `404`/`422` are returned before
+the stream opens; a failure mid-run arrives as an `error` event.
+
+Environment: `FINAGENT_ANALYST_TIMEOUT_S` (default 30) bounds each analyst in the async graph;
+`FINAGENT_SIMULATED_LLM_MS` adds a fixed sleep to every offline LLM call, for benchmarking only.
 
 ## Sample output
 
@@ -225,6 +241,65 @@ and whether the revision loop repairs them. With `ANTHROPIC_API_KEY` set, the sa
 drafts. The KSTL disagreement is deliberate: the Synthesizer's composite score lets a modest 9% DCF upside plus
 positive news reach `buy`, while the stricter reference needs more than 15% upside.
 
+## Sync vs async execution (measured)
+
+`python -m finagent.bench --llm-ms 100 --repeats 5`, offline. Every LLM call sleeps 100 ms to stand in for network
+latency; outputs are identical to plain offline mode. A run makes 4 LLM calls (planner, news, synthesizer, critic),
+and only `news` sits in the analyst fan-out. Median of 5 repeats on a 4-core Linux VM, Python 3.12:
+
+| Scenario | Median ms |
+|---|---|
+| single run, sync `invoke` | 425.6 |
+| single run, async `ainvoke` | 428.5 |
+| single run, async `astream_events` | 435.0 |
+| 6 tickers, sync, one after another | 2586.8 |
+| 6 tickers, sync, 6-thread pool | 531.2 |
+| 6 tickers, async `arun_many` (one event loop) | 511.2 |
+
+With `--llm-ms 0` (pure CPU), the same 6-ticker batch took 131.7 ms sequential, 181.9 ms on a 6-thread pool and
+125.0 ms with `arun_many`. A single run was 32.0 ms sync and 38.1 ms async (event-loop and thread hand-off overhead).
+
+**How to read this.** Async does **not** make a single run faster. LangGraph's sync runner already executes one
+superstep's branches on a thread pool, and the chain planner → analysts → synthesizer → critic is sequential. Async
+pays off when many runs are in flight: it matches a thread pool on a batch (about 5x faster than running the 6
+tickers one by one) on a single event loop, without one thread per in-flight LLM call. It also enables the live
+stream, which added 6.5 ms per run over `ainvoke` at 100 ms latency and 3.7 ms at 0 ms. The real-provider numbers will depend on the provider's latency
+and rate limits; these were measured offline only.
+
+## Robustness and adversarial testing
+
+The suite (`tests/test_negative_data.py`, `tests/test_adversarial.py`, `tests/test_async_stream.py`) runs offline.
+A `FakeLLM` plays the model so that injected or hallucinated outputs are reproducible. It covers:
+
+- **Bad input**: unknown and garbage tickers (`../../etc/passwd`, `<script>`, null bytes, wrong JSON types), reused
+  or malformed run ids.
+- **Missing fundamentals and divide-by-zero**: no statements, one fiscal year, zero or NaN shares, zero price, zero
+  revenue, zero interest expense, zero or negative equity, negative EBIT, no headlines.
+- **Prompt injection** in a headline (fake closing tags, control and zero-width characters, URLs). A model that
+  obeys the injection on every round is still caught and surfaced, not approved.
+- **Hallucinated numbers** in many disguises: `6.2 billion`, `45 percent`, `150bps`, `US$99`, `$383k`, fullwidth
+  digits, a zero-width space inside a number, `2,050` and `2050 million`, a sign flip, a true number cited against
+  the wrong evidence, an empty thesis, an inverted or NaN target range.
+- **Failing analysts**: risk or news raising (sync and async), fundamentals raising, a news analyst hanging past the
+  async timeout.
+- **Async parity**: the async graph produces exactly the same report as the sync graph for every ticker.
+
+Bugs these tests exposed, all fixed:
+
+- A missing revenue CAGR (one fiscal year of data) became the 15% growth cap, because `min(0.15, nan)` is `0.15`. That inflated BRMB's DCF value from $38.82 to $53.85.
+- Zero shares or a zero price crashed with `ZeroDivisionError`. Zero revenue crashed in `statistics.pstdev`. A ticker with no statements crashed with `ValueError` (HTTP 500). These now return a clean `422`.
+- Zero or negative shareholders' equity produced **no** leverage flag. It is now a high-severity flag.
+- The checker missed numbers whose unit was written as a word, and skipped `2,050` and `2050 million` as fiscal years.
+  Fullwidth digits and zero-width characters could split a fabricated number into harmless-looking fragments.
+- A draft with an empty thesis scored as 100% grounded (zero claims).
+- Re-running with an existing `run_id` appended to the old checkpoint thread and treated the new run as a revision.
+- LLM news themes and reviewer notes reached the report without any check.
+- Unfilled clauses rendered as `Revenue compounded at n/a ... peer median of GRWD, KSTL`.
+
+Known limits: numbers spelled out in words (`thirty percent`) are not extracted. The injection defences are tested
+against a scripted fake model, not a real one. How Claude or a Groq model actually responds to injected headlines needs
+an API key to verify.
+
 ## Design decisions and trade-offs
 
 - **Evidence registry as the contract.** Analysts emit `Evidence(id, tool, label, value, unit)` and the Synthesizer must cite ids. This makes groundedness a mechanical check instead of an LLM-judge opinion. The cost is that the report can only say what the tools compute, which is the point.
@@ -232,6 +307,8 @@ positive news reach `buy`, while the stricter reference needs more than 15% upsi
 - **Strict citation semantics.** A number that matches *some* evidence, but not the evidence the bullet cites, counts as ungrounded (`miscited_number`). Loose matching would hide citation errors.
 - **Deterministic critic with an LLM only for notes.** Rule checks (numbers, rating vs DCF upside, target vs DCF range) decide routing. The LLM adds qualitative reviewer notes but cannot approve an ungrounded draft.
 - **Bounded loop with a visible failure.** After 2 revisions the graph finalises anyway and lists `unresolved_issues`. Failure stays visible instead of looping until timeout.
+- **One business-logic path, two runtimes.** Each LLM node is written once as an `LLMCall` (request plus continuation); the sync and async graphs only differ in which client method awaits it, so they cannot drift (a parity test checks every ticker).
+- **Degrade optional analysts, fail on required ones.** Risk and news gaps are visible in the report and block a buy rating; without fundamentals there is no valuation, so the run fails cleanly instead of guessing.
 - **Plain-dict state.** Graph state holds JSON-compatible dicts, so any LangGraph checkpointer can persist it, and traces survive process restarts with SQLite.
 - **Guard-railed LLM assumptions.** Planner-proposed WACC and growth rates are clamped to sane ranges before the DCF, so a bad generation cannot produce a meaningless valuation.
 - **Normalised FCF.** The DCF capitalises a 3-year average FCF, because capex lumpiness in a single year (KSTL, GRWD) would otherwise swing the target range.
@@ -249,6 +326,7 @@ finagent-research/
 │   ├── reference.py    # rule-based reference rating, rating/valuation guard
 │   ├── faults.py       # hallucination injection for evaluating the critic loop
 │   ├── evaluate.py     # metrics harness (python -m finagent.evaluate)
+│   ├── bench.py        # sync vs async latency benchmark (python -m finagent.bench)
 │   ├── models.py       # Pydantic contracts (LLM schemas use extra="forbid")
 │   ├── render.py       # markdown report
 │   ├── api.py          # FastAPI app
@@ -258,18 +336,20 @@ finagent-research/
 │   ├── data_gen.py     # deterministic synthetic data generator
 │   └── tools/          # ratios, dcf, peers, risk, sentiment
 ├── data/               # financials.csv, companies.json, news.json
-├── tests/              # 20 offline tests: tools math, grounding, graph routing, API, CLI
+├── tests/              # 133 offline tests: tools, grounding, graph, API, CLI, negative/adversarial, async/streaming
 ├── Dockerfile  Makefile  pyproject.toml  .github/workflows/ci.yml
 ```
 
 ## Roadmap
 
-- Async graph execution (`ainvoke`) with true concurrent LLM calls in the analyst fan-out
 - Replace the synthetic universe with an adapter for filings data (XBRL), keeping the evidence contract
 - LLM-judge pass for qualitative claims (non-numeric groundedness) alongside the numeric checker
 - Scenario DCF (bull/base/bear) feeding the target range, with the scenario table as evidence
 - Postgres checkpointer and a Redis cache for tool outputs in multi-worker deployments
-- Streaming node events to the API (`astream_events`) for a live research UI
+- A live research UI on top of `/research/stream`
+- Token-level streaming of the synthesizer's draft (the stream currently carries node events)
+
+Done: async graph execution (`ainvoke`, `arun_many`) and streaming node events to the API (`astream_events`).
 
 ## License
 
