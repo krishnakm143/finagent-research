@@ -1,6 +1,7 @@
 """Balance-sheet and earnings-quality risk metrics computed from the statement history."""
 from __future__ import annotations
 
+import math
 import statistics
 
 import pandas as pd
@@ -18,21 +19,43 @@ class RiskMetrics(BaseModel):
     beta: float
 
 
+def _f(x) -> float:
+    """Plain float; NaN for anything missing or non-numeric (never numpy scalars, which break statistics)."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return math.nan
+    return v
+
+
 def risk_metrics(statements: pd.DataFrame, beta: float) -> RiskMetrics:
+    """Divide-by-zero safe: a year with zero revenue has no margin, zero equity gives infinite leverage,
+    and missing interest expense gives NaN coverage (no flag either way) rather than a crash."""
     df = statements.sort_values("year").reset_index(drop=True)
-    margins = (df["operating_income"] / df["revenue"]).tolist()
-    revenue = df["revenue"].tolist()
-    fcf = (df["operating_cash_flow"] - df["capex"]).tolist()
+    revenue = [_f(v) for v in df["revenue"]]
+    margins = [_f(oi) / r for oi, r in zip(df["operating_income"], revenue, strict=True)
+               if math.isfinite(r) and r > 0 and math.isfinite(_f(oi))]
+    fcf = [_f(a) - _f(b) for a, b in zip(df["operating_cash_flow"], df["capex"], strict=True)]
     last = df.iloc[-1]
-    net_debt = float(last.total_debt - last.cash)
+    ebit, interest = _f(last.operating_income), _f(last.interest_expense)
+    debt, equity = _f(last.total_debt), _f(last.total_equity)
+    net_debt = debt - _f(last.cash)
+    if interest == 0:
+        coverage = math.inf  # no interest to cover
+    else:
+        coverage = ebit / interest  # NaN when interest expense is missing
+    if equity == 0:
+        d_to_e = math.inf if debt > 0 else 0.0
+    else:
+        d_to_e = debt / equity  # negative when equity is negative: flagged separately
     return RiskMetrics(
         margin_volatility=statistics.pstdev(margins) if len(margins) > 1 else 0.0,
-        margin_change=margins[-1] - margins[0],
+        margin_change=margins[-1] - margins[0] if margins else 0.0,
         revenue_decline_years=sum(1 for a, b in zip(revenue, revenue[1:], strict=False) if b < a),
         negative_fcf_years=sum(1 for f in fcf if f < 0),
-        net_debt_to_ebit=(net_debt / float(last.operating_income)) if last.operating_income > 0 else None,
-        interest_coverage=float(last.operating_income / last.interest_expense) if last.interest_expense else float("inf"),
-        debt_to_equity=float(last.total_debt / last.total_equity),
+        net_debt_to_ebit=(net_debt / ebit) if ebit > 0 else None,
+        interest_coverage=coverage,
+        debt_to_equity=d_to_e,
         beta=beta,
     )
 
@@ -64,10 +87,18 @@ _HEADLINE_EVENTS_HIGH = {"litigation", "regulatory", "product recall", "credit/a
 def risk_flags(metrics: RiskMetrics, news_events: list[str] | None = None) -> list[RiskFlag]:
     """Rule-based risk flags. Thresholds are explicit so every flag is auditable."""
     flags: list[RiskFlag] = []
+    de = metrics.debt_to_equity
+    if de is not None and (de < 0 or de == math.inf):
+        # zero or negative book equity with debt outstanding: D/E is meaningless but the risk is the highest
+        flags.append(RiskFlag(code="negative_equity", title="Zero or negative shareholders' equity",
+                              severity="high", metric="debt_to_equity", value=None, threshold=None,
+                              detail="total equity is zero or negative while debt is outstanding"))
     for code, title, metric, op, medium, high in _RULES:
         value = getattr(metrics, metric)
-        if value is None or value == float("inf"):
+        if value is None or not math.isfinite(value):
             continue
+        if code == "leverage" and value < 0:
+            continue  # handled by negative_equity
         breach = {">": lambda v, t: v > t, "<": lambda v, t: v < t, ">=": lambda v, t: v >= t}[op]
         if breach(value, high):
             severity, threshold = "high", high
