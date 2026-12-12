@@ -8,14 +8,27 @@ matches evidence the claim actually cites; matching uncited evidence is reported
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from .models import DraftReport, Evidence, Groundedness, Issue, NumericClaim
 
+# Unit cues, longest first. Word forms ("5.19 billion", "30 percent", "150bps") are parsed into the same
+# kinds as the symbol forms, so a model cannot slip a number past the checker by spelling its unit out.
 _NUM = re.compile(
-    r"(?<![A-Za-z0-9.])(?P<sign>[+\-−])?(?P<dollar>\$)?(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
-    r"(?P<suffix>\s?%|x\b|B\b|bn\b|M\b|st\b|nd\b|rd\b|th\b|pp\b)?"
+    r"(?<![A-Za-z0-9.])(?P<sign>[+\-−])?(?P<dollar>(?:US)?\$|USD\s?)?(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+    r"(?P<suffix>\s?%|\s?(?:percent|per\s+cent|pct)\b|\s?(?:basis\s+points?|bps|bp)\b|\s?(?:billion|bn)\b|B\b"
+    r"|\s?(?:million|mn|mm)\b|M\b|\s?thousand\b|k\b|x\b|st\b|nd\b|rd\b|th\b|pp\b)?",
+    re.IGNORECASE,
 )
+_ZERO_WIDTH = {"\u00ad"}  # soft hyphen is category Cf too; listed for clarity
+
+
+def normalize_text(text: str) -> str:
+    """NFKC (fullwidth digits, '＄', '％' -> ASCII) and drop format characters such as zero-width spaces,
+    which could otherwise split one number into two harmless-looking fragments."""
+    t = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in t if unicodedata.category(ch) != "Cf" and ch not in _ZERO_WIDTH)
 _UNIT_KINDS: dict[str, set[str]] = {
     "pct": {"pct"}, "pp": {"pct"}, "usd": {"usd"}, "usd_m": {"usd_m"}, "x": {"x", "num"},
     "score": {"score", "num"}, "plain": {"count", "num", "x", "score", "usd"}, "ordinal": {"count"},
@@ -31,34 +44,40 @@ class NumberMention:
 
 
 def extract_numbers(text: str) -> list[NumberMention]:
+    text = normalize_text(text)
     out: list[NumberMention] = []
     for m in _NUM.finditer(text):
         raw = m.group("num")
         value = float(raw.replace(",", ""))
         decimals = len(raw.split(".")[1]) if "." in raw else 0
-        suffix = (m.group("suffix") or "").strip()
+        suffix = " ".join((m.group("suffix") or "").split())
+        low = suffix.lower()
         sign = m.group("sign")
         if sign in {"-", "−"}:
             value = -value
-        if suffix == "%":
+        if low in {"%", "percent", "per cent", "pct"}:
             kind = "pct"
-        elif suffix == "pp":
+        elif low == "pp":
             kind = "pp"
-        elif suffix in {"B", "bn"}:
+        elif low in {"bps", "bp", "basis point", "basis points"}:
+            kind, value, decimals = "pp", value / 100, decimals + 2
+        elif low in {"b", "billion", "bn"}:
             kind, value = "usd_m", value * 1000
-        elif suffix == "M":
+        elif low in {"m", "million", "mn", "mm"}:
             kind = "usd_m"
-        elif suffix == "x":
+        elif low in {"thousand", "k"} and m.group("dollar"):
+            kind, value, decimals = "usd_m", value / 1000, decimals + 3
+        elif low == "x":
             kind = "x"
-        elif suffix in {"st", "nd", "rd", "th"}:
+        elif low in {"st", "nd", "rd", "th"}:
             kind = "ordinal"
         elif m.group("dollar"):
             kind = "usd"
         elif sign == "+" or (sign and decimals == 2 and abs(value) <= 1):
             kind = "score"
         else:
-            if decimals == 0 and 1990 <= value <= 2100:
-                continue  # fiscal years / dates are not claims
+            if decimals == 0 and len(raw) == 4 and 1990 <= value <= 2100:
+                continue  # fiscal years / dates are not claims ("2,050" has a comma, so it is a quantity)
             if decimals == 0 and value in {1, 2, 3} and not sign and _is_scaffold(text, m.start()):
                 continue
             kind = "plain"
@@ -127,6 +146,8 @@ def check_draft(draft: DraftReport, evidence: dict[str, Evidence]) -> tuple[Grou
         issues.extend(i)
 
     run("summary", draft.summary, None)
+    if not draft.thesis:  # zero claims would otherwise read as "100% grounded"
+        issues.append(Issue(kind="missing_citation", location="thesis", message="draft has no thesis points"))
     for i, t in enumerate(draft.thesis):
         loc = f"thesis[{i}]"
         if not t.evidence_ids:

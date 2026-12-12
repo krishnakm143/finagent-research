@@ -6,6 +6,8 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
+    env:
+      LLM_OFFLINE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -13,9 +15,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
       - run: ruff check src tests
-      - run: pytest -q
-        env:
-          LLM_OFFLINE: "1"
-      - run: python -m finagent.evaluate
-        env:
-          LLM_OFFLINE: "1"
+      - name: tests (MemorySaver checkpointer)
+        run: pytest -q
+      - run: pip install -e ".[dev,sqlite]"
+      - name: tests (SQLite checkpointer, sync + async graphs on one DB)
+        run: pytest -q
+      - name: evaluation
+        run: python -m finagent.evaluate
+      - name: sync vs async latency smoke (simulated LLM latency, offline)
+        run: python -m finagent.bench --llm-ms 20 --repeats 1

@@ -1,6 +1,8 @@
 """Discounted cash flow valuation with a WACC x terminal-growth sensitivity table."""
 from __future__ import annotations
 
+import math
+
 from pydantic import BaseModel
 
 
@@ -59,6 +61,14 @@ def dcf_valuation(
     growth_step: float = 0.005,
 ) -> DCFResult:
     """Two-stage DCF. The target range is the min/max of the inner 3x3 of a 5x5 sensitivity grid."""
+    for name, v in (("base_fcf", base_fcf), ("net_debt", net_debt), ("wacc", wacc),
+                    ("terminal_growth", terminal_growth), ("near_term_growth", near_term_growth)):
+        if not math.isfinite(v):
+            raise ValueError(f"{name} must be finite (got {v})")
+    if not (math.isfinite(shares) and shares > 0):
+        raise ValueError(f"shares outstanding must be positive (got {shares})")
+    if not (math.isfinite(price) and price > 0):
+        raise ValueError(f"share price must be positive (got {price})")
     value, ev, equity, fcfs, tv_share = _per_share(base_fcf, net_debt, shares, wacc, terminal_growth,
                                                    near_term_growth, years)
     waccs = [round(wacc + k * wacc_step, 4) for k in (-2, -1, 0, 1, 2)]
@@ -72,7 +82,7 @@ def dcf_valuation(
             except ValueError:
                 row.append(float("nan"))
         grid.append(row)
-    inner = [grid[i][j] for i in (1, 2, 3) for j in (1, 2, 3) if grid[i][j] == grid[i][j]]
+    inner = [grid[i][j] for i in (1, 2, 3) for j in (1, 2, 3) if grid[i][j] == grid[i][j]] or [round(value, 2)]
     return DCFResult(
         base_fcf=base_fcf, wacc=wacc, terminal_growth=terminal_growth, near_term_growth=near_term_growth,
         projected_fcf=[round(f, 1) for f in fcfs], enterprise_value=ev, equity_value=equity,
@@ -87,5 +97,7 @@ def normalized_fcf(fcf_history: list[float], window: int = 3) -> float:
     """Average of the last `window` years of FCF: smooths capex lumpiness before capitalising it."""
     if not fcf_history:
         raise ValueError("empty FCF history")
-    tail = fcf_history[-window:]
+    tail = [f for f in fcf_history[-window:] if math.isfinite(f)]
+    if not tail:
+        raise ValueError("no finite FCF in the normalisation window")
     return sum(tail) / len(tail)

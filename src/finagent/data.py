@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass
 from functools import lru_cache
@@ -34,6 +35,26 @@ class UnknownTickerError(KeyError):
     pass
 
 
+class InsufficientDataError(ValueError):
+    """The ticker is covered, but its data cannot support a valuation (no statements, zero shares, ...)."""
+
+    def __init__(self, ticker: str, problems: list[str]):
+        self.ticker, self.problems = ticker, problems
+        super().__init__(f"{ticker}: " + "; ".join(problems))
+
+
+# Latest-year fields the ratios, DCF and risk tools cannot do without.
+REQUIRED_FIELDS = ("revenue", "cogs", "operating_income", "net_income", "total_equity", "total_debt", "cash",
+                   "operating_cash_flow", "capex", "shares_outstanding")
+
+
+def _finite(x) -> bool:
+    try:
+        return math.isfinite(float(x))
+    except (TypeError, ValueError):
+        return False
+
+
 class Universe:
     def __init__(self, data_dir: Path | None = None):
         self.data_dir = Path(data_dir) if data_dir else default_data_dir()
@@ -59,6 +80,37 @@ class Universe:
     def statements(self, ticker: str) -> pd.DataFrame:
         key = self.company(ticker).ticker
         return self.financials[self.financials["ticker"] == key].reset_index(drop=True)
+
+    def data_problems(self, ticker: str) -> list[str]:
+        """Reasons the ticker cannot be valued. Empty list means the run can proceed.
+
+        Soft gaps (one fiscal year, missing interest expense, zero revenue in a year) are not listed: the
+        tools report those metrics as n/a. Hard gaps would crash the DCF or make it meaningless."""
+        c = self.company(ticker)
+        problems: list[str] = []
+        if not _finite(c.price) or c.price <= 0:
+            problems.append(f"share price must be a positive number (got {c.price})")
+        st = self.statements(c.ticker)
+        if st.empty:
+            return problems + ["no financial statements on file"]
+        missing_cols = [f for f in REQUIRED_FIELDS if f not in st.columns]
+        if missing_cols:
+            return problems + [f"statements lack columns: {', '.join(missing_cols)}"]
+        last = st.sort_values("year").iloc[-1]
+        bad = [f for f in REQUIRED_FIELDS if not _finite(last[f])]
+        if bad:
+            problems.append(f"FY{last.year} is missing {', '.join(bad)}")
+        if _finite(last.shares_outstanding) and float(last.shares_outstanding) <= 0:
+            problems.append(f"FY{last.year} shares outstanding must be positive")
+        return problems
+
+    def require_valuable(self, ticker: str) -> Company:
+        """`company()` plus `data_problems()`: raise UnknownTickerError / InsufficientDataError early."""
+        c = self.company(ticker)
+        problems = self.data_problems(c.ticker)
+        if problems:
+            raise InsufficientDataError(c.ticker, problems)
+        return c
 
     def headlines(self, ticker: str) -> list[dict]:
         key = self.company(ticker).ticker
